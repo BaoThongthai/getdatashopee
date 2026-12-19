@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VIFON · Báo cáo cửa hàng Shopee</title>
+<link rel="stylesheet" href="./style.css">
+<script src="./shops.js" defer></script>
+<script src="./app.js" defer></script>
+</head>
+<body>
+<main class="layout">
+  <header class="top">
+    <div class="identity">
+      <div class="logo" aria-label="VIFON"><span class="logo-steam">≈</span><strong>VIFON</strong><small>ONLINE SALES</small></div>
+      <div><p class="brandline">VIFON · SHOPEE</p><h1>Báo cáo cửa hàng</h1><p class="subtitle" id="shopSubtitle">Tổng cộng · Tất cả cửa hàng</p></div>
+    </div>
+    <div class="top-controls">
+      <label for="shopSelect">Cửa hàng đang xem</label>
+      <select id="shopSelect"><option value="ALL">Tổng cộng</option></select>
+      <div class="connection"><span class="connection-status"><i id="liveDot"></i><span id="connectionLabel">Chưa kết nối</span></span><button class="small-btn" id="openConnect">Kết nối API</button></div>
+    </div>
+  </header>
+  <section class="report">
+    <nav class="tabs" role="tablist" aria-label="Loại báo cáo">
+      <button type="button" role="tab" aria-selected="true" data-tab="day" class="tab active">Xem theo ngày</button>
+      <button type="button" role="tab" aria-selected="false" data-tab="range" class="tab">Xem theo khoảng ngày</button>
+      <button type="button" role="tab" aria-selected="false" data-tab="month" class="tab">Doanh số tháng</button>
+      <button type="button" role="tab" aria-selected="false" data-tab="products" class="tab">Sản phẩm &amp; tag</button>
+    </nav>
+    <div class="content">
+      <div class="section-head">
+        <div><p class="eyebrow" id="panelLabel">BÁO CÁO MỘT NGÀY</p><h2 id="reportTitle">Số liệu ngày đã chọn</h2></div>
+        <form id="reportForm" class="report-filters">
+          <label id="dayField" for="reportDate">Ngày báo cáo<input type="date" id="reportDate" required></label>
+          <label id="startField" for="start" hidden>Từ ngày<input type="date" id="start"></label>
+          <label id="endField" for="end" hidden>Đến ngày<input type="date" id="end"></label>
+          <label id="monthField" for="reportMonth" hidden>Tháng báo cáo<input type="month" id="reportMonth"></label>
+          <button class="primary" id="refresh" type="submit">Xem số liệu</button>
+        </form>
+      </div>
+      <p class="notice" id="notice" role="status">Kết nối API để tải dữ liệu Pancake POS.</p>
+      <div id="warnings" class="warnings" role="status" hidden></div>
+      <div class="kpis">
+        <article class="kpi kpi-red"><span>GMV tham khảo (POS)</span><strong id="gmv">—</strong><small>Tổng giá trị đơn hợp lệ</small></article>
+        <article class="kpi"><span>Số món bán ra</span><strong id="qty">—</strong><small id="qtyNote">Số lượng theo dòng sản phẩm</small></article>
+        <article class="kpi"><span>Đơn hàng SKU</span><strong id="skuOrders">—</strong><small id="skuNote">Số cặp đơn hàng – SKU</small></article>
+        <article class="kpi"><span>Đơn hàng</span><strong id="total">—</strong><small id="orderNote">Không gồm đơn hủy, hoàn</small></article>
+      </div>
+      <div class="meta-row"><span id="updated">Dữ liệu mới nhất: —</span><label class="auto"><input type="checkbox" id="auto"> Tự đồng bộ 5 phút</label></div>
+      <section class="trend" id="trend" hidden><div class="section-head"><div><h2>Doanh số theo ngày</h2><p class="muted">Giá trị đơn POS trong khoảng đã chọn</p></div></div><div id="chart" class="chart-empty">Chưa có dữ liệu</div></section>
+      <section class="ranking" id="rankingPanel">
+        <div class="section-head rank-head"><div><h2>Xếp hạng cửa hàng</h2></div>
+          <label class="sort" for="sortShop">Sắp xếp theo<select id="sortShop"><option value="money">GMV cao đến thấp</option><option value="orders">Đơn hàng cao đến thấp</option><option value="qty">Số món bán ra</option><option value="name">Tên cửa hàng A–Z</option></select></label>
+        </div>
+        <p id="shopSummary" class="muted">Chưa có dữ liệu cửa hàng.</p>
+        <div class="rank-controls">
+          <label for="shopSearch">Tìm cửa hàng<input id="shopSearch" type="search" placeholder="Nhập tên cửa hàng…"></label>
+          <label for="channel">Nguồn đơn<select id="channel"><option value="ALL">Tất cả nguồn</option><option value="Shopee">Shopee</option><option value="Chưa rõ">Chưa rõ nguồn</option><option value="Khác">Kênh khác</option></select></label>
+        </div>
+        <div class="rank-list" id="shopRows"><p class="empty">Chưa có cửa hàng để xếp hạng.</p></div>
+      </section>
+      <section id="productsPanel" class="products" hidden>
+        <div class="section-head"><div><h2>Sản phẩm bán ra</h2><p class="muted" id="productSummary">Chưa có dữ liệu.</p></div><label for="productSearch">Tìm sản phẩm / SKU<input id="productSearch" type="search" placeholder="Nhập tên hoặc SKU…"></label></div>
+        <div class="tablewrap"><table><thead><tr><th>Sản phẩm / SKU</th><th class="num">Số món</th><th class="num">Số đơn</th></tr></thead><tbody id="productRows"><tr><td colspan="3" class="empty">Chưa có dữ liệu sản phẩm.</td></tr></tbody></table></div>
+        <div class="section-head tag-head"><div><h2>Thẻ đơn hàng</h2><p class="muted">Một đơn có thể có nhiều thẻ.</p></div></div>
+        <div class="tablewrap"><table><thead><tr><th>Tag</th><th class="num">Số đơn</th><th class="num">Giá trị đơn (POS)</th></tr></thead><tbody id="tagRows"><tr><td colspan="3" class="empty">Chưa có dữ liệu tag.</td></tr></tbody></table></div>
+      </section>
+      <details class="orders" id="orderDetails">
+        <summary><span>Chi tiết đơn hàng</span><span class="muted" id="orderCount">0 đơn</span></summary>
+        <div class="detail-controls"><input id="search" type="search" placeholder="Tìm mã đơn, tên shop, trạng thái…"><button class="outline" id="download">Xuất CSV</button></div>
+        <div class="tablewrap"><table><thead><tr><th>Mã đơn</th><th>Ngày tạo</th><th>Cửa hàng / nguồn</th><th>Trạng thái</th><th class="num">Giá trị</th></tr></thead><tbody id="orderRows"></tbody></table></div>
+        <div class="paging"><button class="outline" id="prev">Trước</button><span id="pageText">1 / 1</span><button class="outline" id="next">Sau</button></div>
+      </details>
+    </div>
+  </section>
+  <footer>GMV tham khảo lấy từ trường giá trị đơn Pancake POS, không phải GMV chính thức Shopee Seller Center. Chỉ tính đơn không hủy/hoàn, giờ Việt Nam (UTC+7).</footer>
+</main>
+<dialog id="connectDialog">
+  <div class="modal-head"><div><h2>Kết nối Pancake POS</h2><p class="muted">Thêm API Key cho một hoặc nhiều cửa hàng POS.</p></div><button class="close" id="closeModal" aria-label="Đóng">×</button></div>
+  <form id="connectForm">
+    <label for="key">API Key<input id="key" required type="password" autocomplete="off" placeholder="Dán API Key Pancake POS"></label>
+    <label for="shopId">ID cửa hàng POS (không bắt buộc)<input id="shopId" inputmode="numeric" placeholder="Ví dụ: 1022161276"></label>
+    <details class="advanced"><summary>Thiết lập nâng cao (nếu lỗi CORS)</summary><label for="proxyUrl">URL proxy riêng<input id="proxyUrl" type="url" placeholder="https://proxy-cua-ban.workers.dev"></label><small>Chỉ sử dụng proxy do bạn quản lý. Để trống để gọi trực tiếp.</small></details>
+    <button type="submit" class="primary full" id="connectBtn">Kiểm tra &amp; thêm cửa hàng</button>
+    <p id="connectMessage" class="message" role="status"></p>
+  </form>
+  <div class="modal-shops"><h3>Cửa hàng POS đã kết nối</h3><div id="connectedShops">Chưa có cửa hàng.</div></div>
+  <p class="modal-note">Thêm API tạm thời tại đây hoặc sửa file shops.js để tự kết nối mỗi lần mở trang.</p>
+</dialog>
+</body>
+</html>
