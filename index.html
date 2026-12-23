@@ -25,6 +25,8 @@
 }
 /* Giữ các mục đã được yêu cầu ẩn từ phiên bản trước. */
 .top-controls > .connection, .layout > footer { display: none !important; }
+.products .section-head > div { flex: 1; }
+#orderRows td:nth-child(4) { min-width: 200px; max-width: 420px; overflow-wrap: anywhere; }
 </style>
 </head>
 <body>
@@ -55,7 +57,7 @@
       <button type="button" role="tab" aria-selected="true" data-tab="day" class="tab active">Xem theo ngày</button>
       <button type="button" role="tab" aria-selected="false" data-tab="range" class="tab">Xem theo khoảng ngày</button>
       <button type="button" role="tab" aria-selected="false" data-tab="month" class="tab">Doanh số tháng</button>
-      <button type="button" role="tab" aria-selected="false" data-tab="products" class="tab">Sản phẩm &amp; tag</button>
+      <button type="button" role="tab" aria-selected="false" data-tab="products" class="tab">Sản phẩm bán ra</button>
     </nav>
     <div class="content">
       <div class="section-head">
@@ -90,15 +92,17 @@
         <div class="rank-list" id="shopRows"><p class="empty">Chưa có cửa hàng để xếp hạng.</p></div>
       </section>
       <section id="productsPanel" class="products" hidden>
-        <div class="section-head"><div><h2>Sản phẩm bán ra</h2><p class="muted" id="productSummary">Chưa có dữ liệu.</p></div><label for="productSearch">Tìm sản phẩm / SKU<input id="productSearch" type="search" placeholder="Nhập tên hoặc SKU…"></label></div>
-        <div class="tablewrap"><table><thead><tr><th>Sản phẩm / SKU</th><th class="num">Số món</th><th class="num">Số đơn</th></tr></thead><tbody id="productRows"><tr><td colspan="3" class="empty">Chưa có dữ liệu sản phẩm.</td></tr></tbody></table></div>
+        <div class="section-head"><div><h2>Sản phẩm bán ra</h2><p class="muted" id="productSummary">Chưa có dữ liệu.</p><p class="muted">Số lượng theo đơn vị bán trên sàn (gói, thùng hoặc combo); không gồm đơn hủy/hoàn và dòng quà tặng.</p></div><label for="productSearch">Tìm sản phẩm / SKU<input id="productSearch" type="search" placeholder="Tên sản phẩm, mã hoặc shop…"></label></div>
+        <div id="productNotes" class="warnings" hidden role="status"></div>
+        <div style="margin:0 0 12px"><button type="button" class="outline" id="moreProducts" hidden>Bổ sung chi tiết</button></div>
+        <div class="tablewrap"><table><thead><tr><th>Sản phẩm / SKU / phân loại</th><th>Cửa hàng</th><th class="num">Số lượng</th><th class="num">Số đơn</th></tr></thead><tbody id="productRows"><tr><td colspan="4" class="empty">Chưa có dữ liệu sản phẩm.</td></tr></tbody></table></div>
         <div class="section-head tag-head"><div><h2>Thẻ đơn hàng</h2><p class="muted">Một đơn có thể có nhiều thẻ.</p></div></div>
         <div class="tablewrap"><table><thead><tr><th>Tag</th><th class="num">Số đơn</th><th class="num">Giá trị đơn (POS)</th></tr></thead><tbody id="tagRows"><tr><td colspan="3" class="empty">Chưa có dữ liệu tag.</td></tr></tbody></table></div>
       </section>
       <details class="orders" id="orderDetails">
         <summary><span>Chi tiết đơn hàng</span><span class="muted" id="orderCount">0 đơn</span></summary>
-        <div class="detail-controls"><input id="search" type="search" placeholder="Tìm mã đơn, tên shop, trạng thái…"><button class="outline" id="download">Xuất CSV</button></div>
-        <div class="tablewrap"><table><thead><tr><th>Mã đơn</th><th>Ngày tạo</th><th>Cửa hàng / nguồn</th><th>Trạng thái</th><th class="num">Giá trị</th></tr></thead><tbody id="orderRows"></tbody></table></div>
+        <div class="detail-controls"><input id="search" type="search" placeholder="Tìm mã đơn, shop, sản phẩm…"><button class="outline" id="download">Xuất CSV</button></div>
+        <div class="tablewrap"><table><thead><tr><th>Mã đơn</th><th>Ngày tạo</th><th>Cửa hàng / nguồn</th><th>Sản phẩm đã đặt</th><th>Trạng thái</th><th class="num">Giá trị</th></tr></thead><tbody id="orderRows"></tbody></table></div>
         <div class="paging"><button class="outline" id="prev">Trước</button><span id="pageText">1 / 1</span><button class="outline" id="next">Sau</button></div>
       </details>
     </div>
