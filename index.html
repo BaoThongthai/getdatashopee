@@ -6,6 +6,7 @@
 <title>VIFON · Báo cáo cửa hàng Shopee</title>
 <link rel="stylesheet" href="./style.css">
 <script src="./shops.js" defer></script>
+<script src="./phanloai.js" defer></script>
 <script src="./app.js" defer></script>
 <style>
 /* Chuyển sang dashboard TikTok; giữ nguyên bộ lọc Shopee. */
@@ -27,6 +28,17 @@
 .top-controls > .connection, .layout > footer { display: none !important; }
 .products .section-head > div { flex: 1; }
 #orderRows td:nth-child(4) { min-width: 200px; max-width: 420px; overflow-wrap: anywhere; }
+.manager-controls {display:flex;align-items:end;gap:10px;margin:0 0 15px;flex-wrap:wrap}
+.manager-controls label {width:min(250px,100%)}
+.manager-controls .outline {min-height:42px}
+.manager-list {display:grid;gap:8px;max-height:50vh;overflow:auto;margin:16px 0}
+.manager-row {display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px}
+.manager-row .manager-name {flex:1;min-width:0;overflow-wrap:anywhere;font-size:14px;font-weight:700}
+.manager-row .manager-name small {display:block;color:var(--muted);font-size:11px;font-weight:400}
+.manager-row select {width:145px;flex:none;margin:0}
+.manager-footer {display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.manager-help {font-size:12px;color:var(--muted);margin-top:10px;line-height:1.5}
+@media(max-width:540px){.manager-controls label{flex:1;min-width:145px}.manager-row select{width:120px}}
 </style>
 </head>
 <body>
@@ -75,6 +87,12 @@
       <label for="orderScope" style="display:block;max-width:300px;margin:0 0 15px">Phạm vi đơn hàng
         <select id="orderScope"><option value="valid">Không tính đơn hủy/hoàn</option><option value="placed">Đơn đã đặt · gồm hủy/hoàn</option></select>
       </label>
+      <div class="manager-controls">
+        <label for="managerFilter">Người quản lý
+          <select id="managerFilter"><option value="ALL">Tất cả</option><option value="Nhi">Nhi</option><option value="Bảo">Bảo</option><option value="UNASSIGNED">Chưa phân loại</option></select>
+        </label>
+        <button type="button" class="outline" id="openManagers">Phân loại shop</button>
+      </div>
       <div class="kpis">
         <article class="kpi kpi-red"><span>Doanh số sau giảm giá sản phẩm</span><strong id="gmv">—</strong><small id="gmvNote">Chưa đối soát voucher shop</small></article>
         <article class="kpi"><span>Số món bán ra</span><strong id="qty">—</strong><small id="qtyNote">Số lượng theo dòng sản phẩm</small></article>
@@ -112,6 +130,13 @@
   </section>
   <footer>GMV tham khảo lấy từ trường giá trị đơn Pancake POS, không phải GMV chính thức Shopee Seller Center. Chỉ tính đơn không hủy/hoàn, giờ Việt Nam (UTC+7).</footer>
 </main>
+<dialog id="managerDialog" aria-labelledby="managerTitle">
+  <div class="modal-head"><div><h2 id="managerTitle">Phân loại người quản lý</h2><p class="muted">Chọn Nhi hoặc Bảo cho từng shop Shopee.</p></div><button type="button" class="close" id="closeManagers" aria-label="Đóng">×</button></div>
+  <label for="managerSearch">Tìm cửa hàng<input id="managerSearch" type="search" placeholder="Nhập tên shop…"></label>
+  <div id="managerList" class="manager-list"></div>
+  <div class="manager-footer"><button type="button" class="outline" id="exportManagers">Tải cấu hình chia sẻ</button><button type="button" class="outline" id="useSharedManagers">Dùng cấu hình GitHub</button><button type="button" class="primary" id="doneManagers">Xong</button></div>
+  <p id="managerMessage" class="manager-help" role="status">Thay đổi được lưu trên trình duyệt này. Muốn dùng chung trên máy khác: tải cấu hình rồi thay file phanloai.js trên GitHub.</p>
+</dialog>
 <dialog id="connectDialog">
   <div class="modal-head"><div><h2>Kết nối Pancake POS</h2><p class="muted">Thêm API Key cho một hoặc nhiều cửa hàng POS.</p></div><button class="close" id="closeModal" aria-label="Đóng">×</button></div>
   <form id="connectForm">

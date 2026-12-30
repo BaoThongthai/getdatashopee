@@ -344,6 +344,73 @@ const validItems=o=>Array.isArray(o.items)&&o.items.length>0;
 const soldItems=o=>(o.items||[]).filter(i=>!i.bonus);
 const cleanName=s=>String(s??'').replace(/^Shopee\s*·\s*/i,'').trim();
 const groupKey=(pos,source)=>JSON.stringify([String(pos),String(source)]);
+const MANAGER_STORAGE='vifon_shopee_manager_assignments_v1';
+const allowedManager=v=>v==='Nhi'||v==='Bảo';
+function cleanAssignments(v){
+  const result=Object.create(null);
+  if(!isObj(v))return result;
+  for(const [k,value] of Object.entries(v)){
+    if(k.length>150||!(allowedManager(value)||value===null))continue;
+    try{const parts=JSON.parse(k);if(!Array.isArray(parts)||parts.length!==2||!parts.every(x=>typeof x==='string'&&x.length>0&&x.length<65))continue;result[groupKey(parts[0],parts[1])]=value}catch{}
+  }
+  return result;
+}
+const defaultAssignments=cleanAssignments(globalThis.VIFON_MANAGERS);
+let localAssignments=Object.create(null),managerStorageWorks=true;
+try{const saved=localStorage.getItem(MANAGER_STORAGE);if(saved)localAssignments=cleanAssignments(JSON.parse(saved))}
+catch{managerStorageWorks=false}
+function managerFor(key){
+  return Object.prototype.hasOwnProperty.call(localAssignments,key)?localAssignments[key]:defaultAssignments[key]??null;
+}
+function managerAllows(key){
+  const current=el('managerFilter').value,manager=managerFor(key);
+  return current==='ALL'||(current==='UNASSIGNED'?!manager:current===manager);
+}
+function saveManagerAssignment(key,value){
+  localAssignments[key]=allowedManager(value)?value:null;
+  try{
+    localStorage.setItem(MANAGER_STORAGE,JSON.stringify(localAssignments));
+    managerStorageWorks=true;
+    el('managerMessage').textContent='Đã lưu trên trình duyệt này. Muốn dùng chung trên máy khác, tải cấu hình và thay file phanloai.js trên GitHub.';
+  }catch{
+    managerStorageWorks=false;
+    el('managerMessage').textContent='Không lưu được trên trình duyệt. Hãy tải cấu hình chia sẻ trước khi đóng trang.';
+  }
+}
+function allManagerAssignments(){
+  const merged=Object.create(null);
+  for(const key of new Set([...Object.keys(defaultAssignments),...Object.keys(localAssignments)])){
+    const value=managerFor(key);if(allowedManager(value))merged[key]=value;
+  }
+  return merged;
+}
+function exportManagerAssignments(){
+  const config=allManagerAssignments();
+  const contents='/* Phân loại shop VIFON; tải lên GitHub để chia sẻ. */\nwindow.VIFON_MANAGERS = '+JSON.stringify(config,null,2)+';\n';
+  const url=URL.createObjectURL(new Blob([contents],{type:'application/javascript;charset=utf-8'}));
+  const a=document.createElement('a');a.href=url;a.download='phanloai.js';a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  el('managerMessage').textContent='Đã tạo file phanloai.js. Tải file này lên GitHub để máy khác xem cùng phân loại.';
+}
+function renderManagerSettings(){
+  const box=el('managerList'),q=searchText(el('managerSearch').value.trim());box.replaceChildren();
+  const groups=getGroups(true).filter(g=>g.channel==='Shopee'&&!['unknown','unknown_shopee'].includes(g.sourceId))
+    .sort((a,b)=>a.name.localeCompare(b.name,'vi'));
+  let count=0;
+  for(const g of groups){
+    if(q&&!searchText(g.name+' '+g.posName).includes(q))continue;
+    count++;
+    const row=document.createElement('div');row.className='manager-row';
+    const name=document.createElement('div');name.className='manager-name';name.textContent=g.name;
+    if(g.posName!==g.name){const sub=document.createElement('small');sub.textContent=g.posName;name.append(sub)}
+    const select=document.createElement('select');select.setAttribute('aria-label','Người quản lý '+g.name);
+    select.add(new Option('Chưa phân loại',''));select.add(new Option('Nhi','Nhi'));select.add(new Option('Bảo','Bảo'));
+    select.value=managerFor(g.key)||'';
+    select.addEventListener('change',()=>{saveManagerAssignment(g.key,select.value);state.page=1;render()});
+    row.append(name,select);box.append(row);
+  }
+  if(!count){const p=document.createElement('p');p.className='muted';p.textContent=groups.length?'Không tìm thấy shop phù hợp.':'Chưa có shop Shopee kết nối.';box.append(p)}
+}
 function rangeForTab(){
   const today=vnDate();
   if(state.tab==='day'){const v=el('reportDate').value;return {start:v,end:v}}
@@ -359,13 +426,16 @@ function rangeForTab(){
   return {start:el('start').value,end:el('end').value}
 }
 function dateCaption(r=state.range||rangeForTab()){return r.start===r.end?'Ngày '+r.start:r.start+' – '+r.end}
-function channelRows(){const channel=el('channel').value;return state.orders.filter(o=>channel==='ALL'||o.channel===channel)}
+function channelRows(ignoreFilters=false){
+  const channel=el('channel').value;
+  return state.orders.filter(o=>ignoreFilters||((channel==='ALL'||o.channel===channel)&&managerAllows(groupKey(o.pos_shop,o.source_id))));
+}
 function selectedRows(){
   const selection=el('shopSelect').value;
   return channelRows().filter(o=>selection==='ALL'||groupKey(o.pos_shop,o.source_id)===selection);
 }
 function channelAllows(ch){return el('channel').value==='ALL'||el('channel').value===ch}
-function getGroups(){
+function getGroups(ignoreFilters=false){
   const groups=new Map(),shopMap=new Map(state.shops.map(s=>[s.id,s]));
   const add=(pos,sourceId,name,channel)=>{
     const key=groupKey(pos,sourceId);
@@ -374,11 +444,11 @@ function getGroups(){
   };
   for(const shop of state.shops){
     const shopee=shop.sources.filter(x=>x.parent==='-3'&&x.id);
-    if(channelAllows('Shopee'))for(const src of shopee)add(shop.id,src.id,cleanName(src.alias||src.name)||'Shopee '+src.id,'Shopee')
+    if(ignoreFilters||channelAllows('Shopee'))for(const src of shopee)if(ignoreFilters||managerAllows(groupKey(shop.id,src.id)))add(shop.id,src.id,cleanName(src.alias||src.name)||'Shopee '+src.id,'Shopee')
   }
-  for(const o of channelRows())add(o.pos_shop,o.source_id,o.source_id==='unknown'?o.pos_name+' · Chưa rõ nguồn':cleanName(o.source)||o.pos_name,o.channel).rows.push(o);
+  for(const o of channelRows(ignoreFilters))add(o.pos_shop,o.source_id,o.source_id==='unknown'?o.pos_name+' · Chưa rõ nguồn':cleanName(o.source)||o.pos_name,o.channel).rows.push(o);
   for(const shop of state.shops){
-    if(channelAllows('Chưa rõ')&&!Array.from(groups.values()).some(g=>g.pos===shop.id))add(shop.id,'unknown',shop.name+' · Chưa rõ nguồn','Chưa rõ');
+    if((ignoreFilters||channelAllows('Chưa rõ')&&managerAllows(groupKey(shop.id,'unknown')))&&!Array.from(groups.values()).some(g=>g.pos===shop.id))add(shop.id,'unknown',shop.name+' · Chưa rõ nguồn','Chưa rõ');
   }
   return [...groups.values()];
 }
@@ -390,7 +460,8 @@ function refreshSelector(groups=getGroups()){
   });
   select.value=groups.some(g=>g.key===old)?old:'ALL';
   const chosen=groups.find(g=>g.key===select.value);
-  el('shopSubtitle').textContent=chosen?chosen.name+' · '+chosen.posName:'Tổng cộng · Tất cả cửa hàng';
+  const manager=el('managerFilter').value,owner=manager==='ALL'?'Tất cả cửa hàng':manager==='UNASSIGNED'?'Chưa phân loại':'Quản lý: '+manager;
+  el('shopSubtitle').textContent=chosen?chosen.name+' · '+owner:'Tổng cộng · '+owner;
 }
 function calc(rows){
   const valid=rows.filter(eligible);
@@ -460,7 +531,7 @@ function renderRanking(groups){
     const row=document.createElement('button');row.type='button';row.className='rank-row'+(selected===g.key?' selected':'');row.title='Xem báo cáo '+g.name;
     const rank=document.createElement('span');rank.className='rank-num';rank.textContent=i+1;
     const info=document.createElement('span');info.className='rank-info';const name=document.createElement('span');name.className='rank-name';name.textContent=g.name;
-    const sub=document.createElement('span');sub.className='rank-sub';sub.textContent=state.ready?nf.format(g.metrics.count)+' đơn hàng'+(g.channel==='Shopee'?'':' · '+g.channel):'Đang chờ dữ liệu';
+    const sub=document.createElement('span');sub.className='rank-sub';sub.textContent=(state.ready?nf.format(g.metrics.count)+' đơn hàng'+(g.channel==='Shopee'?'':' · '+g.channel):'Đang chờ dữ liệu')+' · '+(managerFor(g.key)||'Chưa phân loại');
     info.append(name,sub);
     const amount=document.createElement('span');amount.className='rank-money';amount.textContent=!state.ready?'—':g.metrics.moneyKnown?vnd(g.metrics.amount):g.metrics.count?'—':'0 ₫';
     const st=state.stats.find(s=>s.id===g.pos);
@@ -576,7 +647,7 @@ function setTab(tab,autoLoad=true){
   render()
 }
 function lockUI(locked){
-  for(const id of ['refresh','connectBtn','reportDate','start','end','reportMonth','openConnect','shopSelect'])el(id).disabled=locked;
+  for(const id of ['refresh','connectBtn','reportDate','start','end','reportMonth','openConnect','shopSelect','managerFilter','openManagers'])el(id).disabled=locked;
   for(const t of document.querySelectorAll('.tab'))t.disabled=locked;
   renderConnections();
 }
@@ -630,6 +701,19 @@ for(const id of ['reportDate','start','end','reportMonth'])el(id).addEventListen
 el('shopSelect').addEventListener('change',()=>{state.page=1;render()});
 el('channel').addEventListener('change',()=>{state.page=1;render()});
 el('orderScope').addEventListener('change',()=>{state.page=1;render()});
+el('managerFilter').addEventListener('change',()=>{state.page=1;el('shopSelect').value='ALL';render()});
+el('openManagers').addEventListener('click',()=>{renderManagerSettings();if(!el('managerDialog').open)el('managerDialog').showModal()});
+el('closeManagers').addEventListener('click',()=>el('managerDialog').close());
+el('doneManagers').addEventListener('click',()=>el('managerDialog').close());
+el('managerSearch').addEventListener('input',renderManagerSettings);
+el('exportManagers').addEventListener('click',exportManagerAssignments);
+el('useSharedManagers').addEventListener('click',()=>{
+  if(!window.confirm('Xóa phân loại lưu trên trình duyệt này và dùng phân loại từ file phanloai.js đang tải?'))return;
+  try{localStorage.removeItem(MANAGER_STORAGE);localAssignments=Object.create(null);managerStorageWorks=true;
+    el('managerMessage').textContent='Đã dùng phân loại từ file phanloai.js trên trang.';
+    state.page=1;render();renderManagerSettings()
+  }catch{el('managerMessage').textContent='Không thể xóa cấu hình lưu trên trình duyệt.'}
+});
 el('sortShop').addEventListener('change',()=>renderRanking(getGroups()));
 el('shopSearch').addEventListener('input',()=>renderRanking(getGroups()));
 el('productSearch').addEventListener('input',()=>renderProducts(selectedRows()));
