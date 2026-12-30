@@ -276,8 +276,15 @@ function normalizeOrder(o,s){
   const d=new Date(ts+7*3600000),created=Number.isFinite(d.getTime())?d.toISOString().replace('Z','+07:00'):'';
   const n=v=>v!==null&&v!==undefined&&v!==''&&typeof v!=='boolean'&&Number.isFinite(Number(v))?Number(v):null;
   let amount=n(o.total_price),basis='total_price';
-  if(amount===null){amount=n(o.buyer_paid_amount);basis=amount===null?'missing':'buyer_paid_amount'}
-  let currency=String(isObj(o.currency)?o.currency.code:o.currency??s.currency??'VND').toUpperCase();
+  if(channel==='Shopee'){
+    // Compare against seller-subsidised item amounts; never assume missing discounts are zero.
+    const raw=Array.isArray(o.items)?o.items:null;
+    const discounts=raw&&raw.length?raw.map(i=>isObj(i)?n(i.total_discount):null):null;
+    if(amount===null||!discounts||discounts.some(x=>x===null||x<0)||discounts.reduce((a,b)=>a+b,0)>amount){
+      amount=null;basis='missing_item_discount';
+    }else{amount-=discounts.reduce((a,b)=>a+b,0);basis='total_price_minus_item_total_discount'}
+  }else if(amount===null){amount=n(o.buyer_paid_amount);basis=amount===null?'missing':'buyer_paid_amount'}
+  let currency=String(isObj(o.order_currency)?o.order_currency.code:o.order_currency??(isObj(o.currency)?o.currency.code:o.currency)??s.currency??'VND').toUpperCase();
   if(currency==='VND100'){if(amount!==null)amount/=100;currency='VND'}
   const status=o.status===null||o.status===undefined?-999:Number(o.status);
   const items=extractOrderItems(o);
@@ -330,7 +337,7 @@ const TAB_CONFIG={
   month:['BÁO CÁO THEO THÁNG','Doanh số tháng đã chọn'],
   products:['BÁO CÁO SẢN PHẨM','Sản phẩm đã bán']
 };
-const eligible=o=>!o.canceled&&!o.returned;
+const eligible=o=>el('orderScope').value==='placed'?o.status!==7:!o.canceled&&!o.returned;
 const validMoney=o=>eligible(o)&&o.amount!==null&&o.currency==='VND';
 const sumMoney=rows=>rows.filter(validMoney).reduce((a,o)=>a+o.amount,0);
 const validItems=o=>Array.isArray(o.items)&&o.items.length>0;
@@ -423,13 +430,14 @@ function renderConnections(){
 function render(){
   const groups=getGroups();refreshSelector(groups);
   const rows=selectedRows(),m=calc(rows);
-  el('gmv').textContent=!state.ready?'—':m.moneyKnown?vnd(m.amount):m.count?'—':'0 ₫';
+  el('gmv').textContent=!state.ready?'—':m.moneyKnown?vnd(m.amount)+(m.moneyKnown<m.count?'*':''):m.count?'—':'0 ₫';
+  el('gmvNote').textContent=m.moneyKnown<m.count?'* Chưa tính '+(m.count-m.moneyKnown)+' đơn thiếu dữ liệu tiền':'Giá sau giảm trên sản phẩm · chưa đối soát voucher shop';
   el('qty').textContent=countDisplay(m.qty,m.qtyKnown,m.missingQty,m.count);
   el('skuOrders').textContent=countDisplay(m.skuOrders,m.skuKnown,m.missingSku,m.count);
   el('total').textContent=state.ready?nf.format(m.count):'—';
   el('qtyNote').textContent=m.missingQty?'* Có '+m.missingQty+' đơn thiếu số lượng':'Số lượng theo dòng sản phẩm';
   el('skuNote').textContent=m.missingSku?'* Có '+m.missingSku+' đơn thiếu SKU':'Số cặp đơn hàng – SKU';
-  el('orderNote').textContent=state.ready?nf.format(m.bad)+' đơn hủy/hoàn không tính':'Không gồm đơn hủy, hoàn';
+  el('orderNote').textContent=el('orderScope').value==='placed'?'Bao gồm đơn hủy/hoàn; không gồm đơn đã xóa':state.ready?nf.format(m.bad)+' đơn hủy/hoàn không tính':'Không gồm đơn hủy, hoàn';
   el('updated').textContent='Đồng bộ mới nhất: '+(state.syncedAt?state.syncedAt.slice(0,19).replace('T',' '):'—');
   renderRanking(groups);
   renderTrend(rows);
@@ -590,7 +598,7 @@ async function sync(){
     state.orders=d.orders;state.range=r;state.stats=d.stats;state.shops=d.shops;state.ready=d.stats.some(s=>s.pages>0);state.page=1;state.syncedAt=d.synced_at;
     const missing=d.orders.filter(o=>eligible(o)&&o.amount===null).length,fallback=d.orders.filter(o=>eligible(o)&&o.basis==='buyer_paid_amount').length,notVND=d.orders.filter(o=>eligible(o)&&o.currency!=='VND').length,unknown=d.orders.filter(o=>o.channel==='Chưa rõ'||o.source_id==='unknown_shopee').length;
     const warnings=[...d.warnings,...state.configWarnings,...state.warnings];
-    if(missing)warnings.push(missing+' đơn hợp lệ thiếu giá trị tiền; chưa cộng vào GMV.');
+    if(missing)warnings.push(missing+' đơn thiếu giá hoặc thông tin giảm giá; không cộng vào doanh số.');
     if(fallback)warnings.push(fallback+' đơn dùng buyer_paid_amount thay total_price.');
     if(notVND)warnings.push(notVND+' đơn không phải VND, chưa cộng vào GMV.');
     if(unknown)warnings.push(unknown+' đơn chưa xác định rõ nguồn/shop. Không tự gán vào cửa hàng khác.');
@@ -621,6 +629,7 @@ for(const t of document.querySelectorAll('.tab'))t.addEventListener('click',()=>
 for(const id of ['reportDate','start','end','reportMonth'])el(id).addEventListener('change',()=>notice('Đã đổi thời gian. Bấm Xem số liệu để tải báo cáo mới.'));
 el('shopSelect').addEventListener('change',()=>{state.page=1;render()});
 el('channel').addEventListener('change',()=>{state.page=1;render()});
+el('orderScope').addEventListener('change',()=>{state.page=1;render()});
 el('sortShop').addEventListener('change',()=>renderRanking(getGroups()));
 el('shopSearch').addEventListener('input',()=>renderRanking(getGroups()));
 el('productSearch').addEventListener('input',()=>renderProducts(selectedRows()));

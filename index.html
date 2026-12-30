@@ -72,14 +72,17 @@
       </div>
       <p class="notice" id="notice" role="status">Kết nối API để tải dữ liệu Pancake POS.</p>
       <div id="warnings" class="warnings" role="status" hidden></div>
+      <label for="orderScope" style="display:block;max-width:300px;margin:0 0 15px">Phạm vi đơn hàng
+        <select id="orderScope"><option value="valid">Không tính đơn hủy/hoàn</option><option value="placed">Đơn đã đặt · gồm hủy/hoàn</option></select>
+      </label>
       <div class="kpis">
-        <article class="kpi kpi-red"><span>GMV tham khảo (POS)</span><strong id="gmv">—</strong><small>Tổng giá trị đơn hợp lệ</small></article>
+        <article class="kpi kpi-red"><span>Doanh số sau giảm giá sản phẩm</span><strong id="gmv">—</strong><small id="gmvNote">Chưa đối soát voucher shop</small></article>
         <article class="kpi"><span>Số món bán ra</span><strong id="qty">—</strong><small id="qtyNote">Số lượng theo dòng sản phẩm</small></article>
         <article class="kpi"><span>Đơn hàng SKU</span><strong id="skuOrders">—</strong><small id="skuNote">Số cặp đơn hàng – SKU</small></article>
         <article class="kpi"><span>Đơn hàng</span><strong id="total">—</strong><small id="orderNote">Không gồm đơn hủy, hoàn</small></article>
       </div>
       <div class="meta-row"><span id="updated">Dữ liệu mới nhất: —</span><label class="auto"><input type="checkbox" id="auto"> Tự đồng bộ 5 phút</label></div>
-      <section class="trend" id="trend" hidden><div class="section-head"><div><h2>Doanh số theo ngày</h2><p class="muted">Giá trị đơn POS trong khoảng đã chọn</p></div></div><div id="chart" class="chart-empty">Chưa có dữ liệu</div></section>
+      <section class="trend" id="trend" hidden><div class="section-head"><div><h2>Doanh số theo ngày</h2><p class="muted">Giá trị sau giảm giá sản phẩm trong khoảng đã chọn</p></div></div><div id="chart" class="chart-empty">Chưa có dữ liệu</div></section>
       <section class="ranking" id="rankingPanel">
         <div class="section-head rank-head"><div><h2>Xếp hạng cửa hàng</h2></div>
           <label class="sort" for="sortShop">Sắp xếp theo<select id="sortShop"><option value="money">GMV cao đến thấp</option><option value="orders">Đơn hàng cao đến thấp</option><option value="qty">Số món bán ra</option><option value="name">Tên cửa hàng A–Z</option></select></label>
@@ -92,7 +95,7 @@
         <div class="rank-list" id="shopRows"><p class="empty">Chưa có cửa hàng để xếp hạng.</p></div>
       </section>
       <section id="productsPanel" class="products" hidden>
-        <div class="section-head"><div><h2>Sản phẩm bán ra</h2><p class="muted" id="productSummary">Chưa có dữ liệu.</p><p class="muted">Số lượng theo đơn vị bán trên sàn (gói, thùng hoặc combo); không gồm đơn hủy/hoàn và dòng quà tặng.</p></div><label for="productSearch">Tìm sản phẩm / SKU<input id="productSearch" type="search" placeholder="Tên sản phẩm, mã hoặc shop…"></label></div>
+        <div class="section-head"><div><h2>Sản phẩm bán ra</h2><p class="muted" id="productSummary">Chưa có dữ liệu.</p><p class="muted">Số lượng theo đơn vị bán trên sàn (gói, thùng hoặc combo), theo phạm vi đơn hàng đã chọn; không gồm dòng quà tặng.</p></div><label for="productSearch">Tìm sản phẩm / SKU<input id="productSearch" type="search" placeholder="Tên sản phẩm, mã hoặc shop…"></label></div>
         <div id="productNotes" class="warnings" hidden role="status"></div>
         <div style="margin:0 0 12px"><button type="button" class="outline" id="moreProducts" hidden>Bổ sung chi tiết</button></div>
         <div class="tablewrap"><table><thead><tr><th>Sản phẩm / SKU / phân loại</th><th>Cửa hàng</th><th class="num">Số lượng</th><th class="num">Số đơn</th></tr></thead><tbody id="productRows"><tr><td colspan="4" class="empty">Chưa có dữ liệu sản phẩm.</td></tr></tbody></table></div>
